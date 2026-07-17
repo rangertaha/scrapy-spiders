@@ -1,25 +1,26 @@
-# -*- coding: utf-8 -*-
-
-# Scrapy settings for rss project
+# Scrapy settings for articles project
 #
 # For simplicity, this file contains only the most important settings by
 # default. All the other settings are documented here:
 #
-#     http://doc.scrapy.org/en/latest/topics/settings.html
-#
+#     https://docs.scrapy.org/en/latest/topics/settings.html
 
-BOT_NAME = 'rss'
+BOT_NAME = "articles"
 
-SPIDER_MODULES = ['rss.spiders']
-NEWSPIDER_MODULE = 'rss.spiders'
+SPIDER_MODULES = ["articles.spiders"]
+NEWSPIDER_MODULE = "articles.spiders"
 
 # Crawl responsibly by identifying yourself (and your website) on the user-agent
-#USER_AGENT = 'rss (+http://www.yourdomain.com)'
-
+# USER_AGENT = "articles (+http://www.yourdomain.com)"
 
 LOG_ENABLED = True
-LOG_FILE = 'rss.log'
+LOG_FILE = "articles.log"
 
 ITEM_PIPELINES = {
-    'rss.pipelines.RssPipeline': 0,
+    "articles.pipelines.ArticlesPipeline": 0,
 }
+
+# Modern Scrapy defaults
+ROBOTSTXT_OBEY = True
+TWISTED_REACTOR = "twisted.internet.asyncioreactor.AsyncioSelectorReactor"
+FEED_EXPORT_ENCODING = "utf-8"
