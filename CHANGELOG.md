@@ -61,6 +61,10 @@ pre-history work is grouped by commit date.
 - `popular.txt` is now resolved relative to the package (`__file__`) instead
   of the process working directory, so the spiders and tests work from any
   directory.
+- Passing `-a domain=...` now also narrows `allowed_domains` to that domain;
+  previously it only replaced `start_urls`, so an off-list domain had all its
+  links offsite-filtered and an on-list domain could crawl into the other
+  241 default domains.
 - Feed detection no longer reports every well-formed HTML page as a feed:
   `feedparser` returns `bozo == 0` for ordinary HTML, so `parse_item` now
   also requires a non-empty `page.version` (only set for real RSS/Atom

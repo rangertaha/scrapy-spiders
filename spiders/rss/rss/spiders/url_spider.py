@@ -25,6 +25,7 @@ class RssSpider(CrawlSpider):
     def __init__(self, domain=None, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if domain is not None:
+            self.allowed_domains = [domain]
             self.start_urls = [f"http://{domain}"]
 
     def parse_item(self, response):

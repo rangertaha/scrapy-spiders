@@ -89,6 +89,9 @@ def test_domain_argument_overrides_start_urls(spider_cls, item_cls):
     spider = spider_cls(domain="example.com")
 
     assert spider.start_urls == ["http://example.com"]
+    # The crawl must stay on (and not be offsite-filtered away from) the
+    # requested domain, so allowed_domains has to follow start_urls.
+    assert spider.allowed_domains == ["example.com"]
 
 
 @pytest.mark.parametrize(("spider_cls", "item_cls"), SPIDERS)
