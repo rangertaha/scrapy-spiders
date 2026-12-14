@@ -1,18 +1,35 @@
 # scrapy-spiders
 
 [![CI](https://github.com/rangertaha/scrapy-spiders/actions/workflows/ci.yml/badge.svg)](https://github.com/rangertaha/scrapy-spiders/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)](pyproject.toml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Coverage](https://img.shields.io/endpoint?url=https://rangertaha.github.io/scrapy-spiders/coverage.json)](https://github.com/rangertaha/scrapy-spiders/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)](https://github.com/rangertaha/scrapy-spiders/blob/master/pyproject.toml)
+[![Docs](https://img.shields.io/badge/docs-github.io-blue)](https://rangertaha.github.io/scrapy-spiders/)
+[![License](https://img.shields.io/github/license/rangertaha/scrapy-spiders)](https://github.com/rangertaha/scrapy-spiders/blob/master/LICENSE)
 
-A collection of Scrapy spiders that crawl websites looking for RSS/Atom
-feeds. Each spider walks the pages of one or more domains, runs every
-response through [feedparser](https://github.com/kurtmckee/feedparser), and
-records the URL of anything that parses as a feed.
+Scrapy spiders that crawl websites looking for RSS and Atom feeds.
 
-## Install
+The `rss` spider follows the links on each domain's front page, runs every
+response through [feedparser](https://github.com/kurtmckee/feedparser) and
+writes the URL of anything that parses as a feed to `urls.jl`.
 
-Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+* Finds feeds in `<a>` links and `<link rel="alternate">` tags
+* Crawls one site or a list of domains (two lists are included)
+* Obeys `robots.txt`
+
+Docs: https://rangertaha.github.io/scrapy-spiders/
+
+## Requirements
+
+* [Python](https://www.python.org/) 3.12+
+* [Scrapy](https://scrapy.org/) 2.20+
+
+## Installation
+
+```sh
+pip install git+https://github.com/rangertaha/scrapy-spiders
+```
+
+Or from a clone with [uv](https://docs.astral.sh/uv/):
 
 ```sh
 git clone https://github.com/rangertaha/scrapy-spiders
@@ -20,69 +37,64 @@ cd scrapy-spiders
 uv sync
 ```
 
-## Run
+## Usage
 
-Two independent Scrapy projects live under `spiders/`; run each from its own
-directory (the one containing `scrapy.cfg`):
+The `feedspiders` command is Scrapy's CLI with the package settings loaded, so
+it works from any directory. Crawl one site with `-a domain=`:
 
 ```sh
-# rss project
-cd spiders/rss
-uv run scrapy crawl rss -a domain=example.com
-
-# articles project
-cd spiders/articles
-uv run scrapy crawl articles -a domain=example.com
+feedspiders crawl rss -a domain=example.com
 ```
 
-The `-a domain=<host>` argument crawls that single domain
-(`http://<host>`). If omitted, the spider crawls **all 242 domains** listed
-in the project's `misc/popular.txt` — be sure that is what you want.
+The domain can also be `host:port` or a full URL. Without it, the spider
+crawls a domain list: `popular` (242 sites, the default), `google` (about
+6,000) or your own file with one domain per line:
 
-### Output
+```sh
+feedspiders crawl rss -a domains=google -s CLOSESPIDER_ITEMCOUNT=100
+feedspiders crawl rss -a domains=sites.txt
+```
 
-Feed URLs found are written as JSON lines to `urls.jl` in the directory you
-run from:
+Feed URLs are written as JSON lines to `urls.jl` in the current directory:
 
 ```json
 {"url": "http://example.com/feed.xml"}
 ```
 
-Crawl logs go to `rss.log` / `articles.log` in the same directory. Both
-projects obey `robots.txt` (`ROBOTSTXT_OBEY = True`).
+Use `-O feeds.csv` (or any other feed export) to write them somewhere else.
+Logs go to stderr; `--logfile crawl.log` writes them to a file.
 
-## Project layout
+From a checkout, plain `scrapy` works from the repo root:
 
-```
-spiders/
-  rss/                # Scrapy project: spider "rss"
-    scrapy.cfg
-    rss/
-      spiders/url_spider.py   # RssSpider (CrawlSpider)
-      pipelines.py            # JSON-lines writer -> urls.jl
-      misc/popular.txt        # default domain list
-      misc/google.txt         # larger domain list (currently unused)
-  articles/           # Scrapy project: spider "articles" (same design)
-tests/                # offline pytest suite (synthetic responses only)
+```sh
+uv run scrapy crawl rss -a domain=example.com
 ```
 
-The two projects are currently near-identical; they are kept separate so
-each can evolve its own crawl rules and pipelines.
+## Docker
+
+Build the image from the repo root and run it with the current directory
+mounted at `/data`:
+
+```sh
+docker build -t feedspiders .
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/data" \
+    feedspiders crawl rss -a domain=example.com
+```
+
+The results land in `urls.jl` in the current directory.
 
 ## Development
 
 ```sh
-uv sync                      # install runtime + dev dependencies
-uv run pytest                # run the offline test suite
-uv run pytest --cov          # ...with coverage
-uvx ruff format .            # format
-uvx ruff check .             # lint
-uv run mypy                  # type-check
+uv sync --all-extras
+uv run pytest --cov
+uv run ruff check .
+uv run mypy
 ```
 
-Tests never touch the network; spiders are exercised with synthetic
-RSS/HTML responses.
+See [CONTRIBUTING.md](https://github.com/rangertaha/scrapy-spiders/blob/master/CONTRIBUTING.md) for the full list of checks.
 
-## License
+## TODO
 
-[MIT](LICENSE)
+* Follow links deeper than the front page, with a depth limit
+* Save the feed title and type along with the URL
