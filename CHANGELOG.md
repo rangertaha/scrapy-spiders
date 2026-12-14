@@ -1,95 +1,66 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Entries before this file existed were reconstructed from the git history
-(`65d0a3f`, `70f16dd`, `9b99de0`); the project has no release tags, so
-pre-history work is grouped by commit date.
-
 ## [Unreleased]
 
-### Added
-
-- `pyproject.toml` with [uv](https://docs.astral.sh/uv/)-managed dependencies
-  (`scrapy`, `feedparser`) and a `dev` group (`pytest`, `pytest-cov`, `mypy`),
-  plus `uv.lock` and a `.python-version` pin (3.14).
-- `.gitignore` covering Python bytecode, virtualenvs, Scrapy output
-  (`*.log`, `urls.jl`, `.scrapy/`), and tool caches.
-- MIT `LICENSE` and SPDX license metadata in `pyproject.toml`.
-- Offline pytest suite under `tests/`: spider `parse_item` behavior against
-  synthetic RSS/HTML responses, the `-a domain=...` argument handling,
-  JSON-lines pipeline open/process/close behavior, settings sanity checks,
-  and `scrapy list` smoke tests for both projects.
-- Ruff (lint + format) and mypy configuration in `pyproject.toml`.
-- GitHub Actions CI (`.github/workflows/ci.yml`): Ruff, mypy, and pytest on
-  Python 3.12/3.13/3.14 for pushes and pull requests to `master`.
-- This changelog.
+## [0.2.0] - 2026-12-14
 
 ### Changed
 
-- Modernized both Scrapy projects (`spiders/rss`, `spiders/articles`) from
-  Python 2 / Scrapy 0.x-era code to Python 3.12+ and Scrapy 2.17:
-  removed `# -*- coding: utf-8 -*-` headers and `object` base classes,
-  replaced the removed `scrapy.contrib.*` imports with
-  `scrapy.linkextractors` / `scrapy.spiders`, converted `print` statements
-  and `%`/`.format()` strings to logging and f-strings, and switched bare
-  `except:` clauses to logged `except Exception:` handlers.
-- Settings updated with modern Scrapy defaults: `ROBOTSTXT_OBEY = True`,
-  the asyncio Twisted reactor, and `FEED_EXPORT_ENCODING = "utf-8"`.
-- Pipelines now open/close their output file via `open_spider`/`close_spider`
-  instead of `__init__`, and write text (`"w"`, UTF-8) instead of bytes.
-- Rewrote `README.md` with install/run instructions and badges.
+- The two Scrapy projects under `spiders/` are now one installable package,
+  `feedspiders`, with a single `rss` spider. Run it with
+  `feedspiders crawl rss` from any directory, or `scrapy crawl rss` from the
+  repo. The `articles` spider was a copy of `rss` and is gone.
+- Logs go to stderr instead of `rss.log`. Pass `--logfile` to write a file.
+- Results are written to `urls.jl` through Scrapy's feed exports, so
+  `-o`/`-O` on the command line replaces the default output.
+- The spider sends a `feedspiders/<version>` user agent and obeys
+  `robots.txt`.
+- Requires Python 3.12 or newer and Scrapy 2.20 or newer. The code was
+  ported from Python 2 and Scrapy 0.x.
+
+### Added
+
+- `-a domains=` picks the domain list to crawl: `popular` (the default),
+  `google`, or a path to a file with one domain per line.
+- `-a domain=` takes a host, `host:port` or a full URL.
+- A Dockerfile for running the spider in a container.
+- Tests, CI, type hints and docs.
 
 ### Fixed
 
-- `parse_item` never yielded a usable item: `item["url"]` was a bare
-  `KeyError`-raising lookup instead of the assignment
-  `item["url"] = response.url`.
-- The `articles` project was wired to the wrong package: `scrapy.cfg` pointed
-  at `rss.settings`/project `article`, `settings.py` declared `BOT_NAME =
-  "rss"` and `rss.spiders` modules, and the spider imported `rss.items`,
-  subclassed with `super(RssSpider, ...)` inside `ArticleSpider`, and was
-  named `rss`. It is now a self-contained `articles` project with its own
-  `ArticleItem`, `ArticlesPipeline`, and spider name `articles`.
-- Spider `__init__` unconditionally overwrote `start_urls` with
-  `http://None` when no `-a domain=...` argument was given; the override is
-  now guarded by `if domain is not None`.
-- `popular.txt` is now resolved relative to the package (`__file__`) instead
-  of the process working directory, so the spiders and tests work from any
-  directory.
-- Passing `-a domain=...` now also narrows `allowed_domains` to that domain;
-  previously it only replaced `start_urls`, so an off-list domain had all its
-  links offsite-filtered and an on-list domain could crawl into the other
-  241 default domains.
-- Feed detection no longer reports every well-formed HTML page as a feed:
-  `feedparser` returns `bozo == 0` for ordinary HTML, so `parse_item` now
-  also requires a non-empty `page.version` (only set for real RSS/Atom
-  documents).
+- Feeds announced in `<link rel="alternate">` tags and links ending in
+  `.rss` were never requested.
+- `-a domain=` with a port filtered every link as offsite, and a full URL
+  turned into `http://https://...`.
+- `parse_item` never yielded an item (`item["url"]` was read instead of
+  set), and every well-formed HTML page counted as a feed.
+- Starting without `-a domain=` crawled `http://None` instead of the
+  domain list.
+- The domain list was read relative to the working directory.
 
-## 2016-05-23 (commit `9b99de0`, untagged)
+## 2016-05-23
 
 ### Added
 
-- Second Scrapy project `spiders/articles/` (copied from the `rss` project;
-  its spider was left importing `rss.*` and named `rss` — fixed in
-  Unreleased).
+- Second Scrapy project, `spiders/articles/`, copied from `rss`.
 
 ### Changed
 
-- Restructured the repository: moved the `rss/` Scrapy project to
-  `spiders/rss/` to hold multiple spider projects side by side.
+- Moved the `rss` project to `spiders/rss/`.
 
-## 2015-01-11 (commits `65d0a3f`, `70f16dd`, untagged)
+## 2015-01-11
 
 ### Added
 
-- Initial commit with `README.md`.
-- `rss` Scrapy project (Python 2 / Scrapy 0.x era): `RssSpider`, a
-  `CrawlSpider` that crawls domains from `rss/misc/popular.txt`, detects RSS
-  feeds with `feedparser`, and records feed URLs; `RssItem`; a JSON-lines
-  `RssPipeline` writing `urls.jl`; and domain lists `misc/popular.txt`
-  (242 domains) and `misc/google.txt` (19k domains, unused by code).
+- `rss` Scrapy project: a `CrawlSpider` that crawls the domains in
+  `misc/popular.txt`, detects feeds with feedparser and writes their URLs
+  to `urls.jl`.
+
+[Unreleased]: https://github.com/rangertaha/scrapy-spiders/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/rangertaha/scrapy-spiders/releases/tag/v0.2.0
