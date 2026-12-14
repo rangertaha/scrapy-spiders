@@ -90,9 +90,11 @@ class RssSpider(CrawlSpider):
         self.start_urls = [url for _, url in starts]
 
     def parse_start_url(self, response: Response, **kwargs: Any) -> Iterator[FeedItem]:
+        """Check the start page too, for when ``-a domain=`` is a feed URL."""
         return self.parse_item(response)
 
     def parse_item(self, response: Response) -> Iterator[FeedItem]:
+        """Yield a :class:`~feedspiders.items.FeedItem` if the page is a feed."""
         try:
             page = feedparser.parse(response.body)
         except Exception:
