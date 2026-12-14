@@ -14,3 +14,10 @@ urls.jl
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Build output
+dist/
+build/
+*.egg-info/
+docs/_build/
+coverage.xml

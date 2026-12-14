@@ -1,20 +1,17 @@
-"""Offline tests for the spider parse logic in both projects."""
-
 import feedparser
 import pytest
 from scrapy.http import HtmlResponse, XmlResponse
+from scrapy.settings import Settings
 
-from articles.items import ArticleItem
-from articles.spiders.url_spider import ArticleSpider
-from rss.items import RssItem
-from rss.spiders.url_spider import RssSpider
+from feedspiders.items import FeedItem
+from feedspiders.spiders.rss import RssSpider, load_domains
 
 RSS_BODY = b"""<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0">
   <channel>
     <title>Example Feed</title>
     <link>http://feeds.example.com/</link>
-    <description>Synthetic feed used by the test suite</description>
+    <description>Test feed</description>
     <item>
       <title>First post</title>
       <link>http://feeds.example.com/first</link>
@@ -38,75 +35,73 @@ HTML_BODY = b"""<!DOCTYPE html>
 </html>
 """
 
-SPIDERS = [
-    pytest.param(RssSpider, RssItem, id="rss"),
-    pytest.param(ArticleSpider, ArticleItem, id="articles"),
-]
+FEED_URL = "http://feeds.example.com/rss.xml"
 
 
-def make_response(
-    body: bytes, response_cls=XmlResponse, url="http://feeds.example.com/rss.xml"
-):
-    return response_cls(url=url, body=body)
+@pytest.mark.parametrize("body", [RSS_BODY, ATOM_BODY], ids=["rss", "atom"])
+def test_parse_item_yields_feed(body: bytes) -> None:
+    response = XmlResponse(url=FEED_URL, body=body)
+
+    items = list(RssSpider().parse_item(response))
+
+    assert items == [FeedItem(url=FEED_URL)]
 
 
-@pytest.mark.parametrize(("spider_cls", "item_cls"), SPIDERS)
-@pytest.mark.parametrize("body", [RSS_BODY, ATOM_BODY], ids=["rss2.0", "atom"])
-def test_parse_item_yields_item_for_feed(spider_cls, item_cls, body):
-    spider = spider_cls()
-    response = make_response(body)
+def test_parse_item_ignores_html() -> None:
+    response = HtmlResponse(url="http://feeds.example.com/", body=HTML_BODY)
 
-    items = list(spider.parse_item(response))
-
-    assert len(items) == 1
-    item = items[0]
-    assert isinstance(item, item_cls)
-    assert item["url"] == response.url
+    assert list(RssSpider().parse_item(response)) == []
 
 
-@pytest.mark.parametrize(("spider_cls", "item_cls"), SPIDERS)
-def test_parse_item_ignores_plain_html(spider_cls, item_cls):
-    spider = spider_cls()
-    response = make_response(HTML_BODY, HtmlResponse, url="http://feeds.example.com/")
+def test_parse_item_logs_parser_errors(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def fail(body: bytes) -> None:
+        raise ValueError("bad document")
 
-    assert list(spider.parse_item(response)) == []
+    monkeypatch.setattr(feedparser, "parse", fail)
+    response = XmlResponse(url=FEED_URL, body=RSS_BODY)
 
-
-@pytest.mark.parametrize(("spider_cls", "item_cls"), SPIDERS)
-def test_parse_item_swallows_and_logs_parser_errors(spider_cls, item_cls, monkeypatch):
-    def boom(body):
-        raise ValueError("synthetic parser failure")
-
-    monkeypatch.setattr(feedparser, "parse", boom)
-    spider = spider_cls()
-    response = make_response(RSS_BODY)
-
-    assert list(spider.parse_item(response)) == []
+    assert list(RssSpider().parse_item(response)) == []
+    assert f"Failed to parse {FEED_URL}" in caplog.text
 
 
-@pytest.mark.parametrize(("spider_cls", "item_cls"), SPIDERS)
-def test_domain_argument_overrides_start_urls(spider_cls, item_cls):
-    spider = spider_cls(domain="example.com")
+def test_domain_argument() -> None:
+    spider = RssSpider(domain="example.com")
 
     assert spider.start_urls == ["http://example.com"]
-    # The crawl must stay on (and not be offsite-filtered away from) the
-    # requested domain, so allowed_domains has to follow start_urls.
     assert spider.allowed_domains == ["example.com"]
 
 
-@pytest.mark.parametrize(("spider_cls", "item_cls"), SPIDERS)
-def test_without_domain_argument_start_urls_are_preserved(spider_cls, item_cls):
-    spider = spider_cls()
+def test_default_domains() -> None:
+    spider = RssSpider()
 
     assert len(spider.start_urls) == 242
-    assert all(url.startswith("http://") for url in spider.start_urls)
-    # Regression guard: a missing -a domain=... argument used to leave
-    # start_urls == ["http://None"].
-    assert "http://None" not in spider.start_urls
+    assert spider.start_urls == [f"http://{d}" for d in spider.allowed_domains]
 
 
-@pytest.mark.parametrize(("spider_cls", "item_cls"), SPIDERS)
-def test_allowed_domains_match_start_urls(spider_cls, item_cls):
-    assert [f"http://{d}" for d in spider_cls.allowed_domains] == list(
-        spider_cls.start_urls
-    )
+def test_load_domains_skips_blanks_and_repeats() -> None:
+    domains = load_domains("google")
+
+    assert "" not in domains
+    assert len(domains) == len(set(domains))
+    assert domains[0] == "10news.com"
+
+
+def test_default_feed() -> None:
+    settings = Settings()
+
+    RssSpider.update_settings(settings)
+
+    assert settings.getdict("FEEDS") == {
+        "urls.jl": {"format": "jsonlines", "mode": "overwrite"}
+    }
+
+
+def test_output_option_keeps_its_feed() -> None:
+    settings = Settings()
+    settings.set("FEEDS", {"feeds.csv": {"format": "csv"}}, priority="cmdline")
+
+    RssSpider.update_settings(settings)
+
+    assert list(settings.getdict("FEEDS")) == ["feeds.csv"]
