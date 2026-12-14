@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import feedparser
 import pytest
 from scrapy.http import HtmlResponse, XmlResponse
@@ -115,6 +117,28 @@ def test_load_domains_skips_blanks_and_repeats() -> None:
     assert "" not in domains
     assert len(domains) == len(set(domains))
     assert domains[0] == "10news.com"
+
+
+def test_domains_argument_reads_a_file(tmp_path: Path) -> None:
+    path = tmp_path / "sites.txt"
+    path.write_text("example.com\n\n  example.org  \nexample.com\n")
+
+    spider = RssSpider(domains=str(path))
+
+    assert spider.allowed_domains == ["example.com", "example.org"]
+    assert spider.start_urls == ["http://example.com", "http://example.org"]
+
+
+def test_domains_argument_bundled_list() -> None:
+    spider = RssSpider(domains="google")
+
+    assert spider.allowed_domains == load_domains("google")
+    assert len(spider.start_urls) > 6000
+
+
+def test_domains_argument_missing_file(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        RssSpider(domains=str(tmp_path / "missing.txt"))
 
 
 def test_default_feed() -> None:

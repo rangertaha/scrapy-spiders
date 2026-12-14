@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from importlib.resources import files
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -11,10 +12,21 @@ from scrapy.spiders import CrawlSpider, Rule
 
 from feedspiders.items import FeedItem
 
+BUNDLED_LISTS = ("popular", "google")
 
-def load_domains(name: str = "popular") -> list[str]:
-    """Return the bundled domain list ``name``, without blanks or repeats."""
-    text = files("feedspiders").joinpath("domains", f"{name}.txt").read_text("utf-8")
+
+def load_domains(source: str = "popular") -> list[str]:
+    """Read a domain list, one domain per line, without blanks or repeats.
+
+    ``source`` is the name of a bundled list (``popular`` or ``google``) or
+    the path to a file.
+    """
+    if source in BUNDLED_LISTS:
+        text = (
+            files("feedspiders").joinpath("domains", f"{source}.txt").read_text("utf-8")
+        )
+    else:
+        text = Path(source).read_text("utf-8")
     domains = (line.strip() for line in text.splitlines())
     return list(dict.fromkeys(d for d in domains if d))
 
@@ -62,10 +74,16 @@ class RssSpider(CrawlSpider):
                 priority="spider",
             )
 
-    def __init__(self, domain: str | None = None, *args: Any, **kwargs: Any):
+    def __init__(
+        self,
+        domain: str | None = None,
+        domains: str = "popular",
+        *args: Any,
+        **kwargs: Any,
+    ):
         super().__init__(*args, **kwargs)
-        domains = [domain] if domain is not None else load_domains()
-        starts = [start_url(d) for d in domains]
+        hosts = [domain] if domain is not None else load_domains(domains)
+        starts = [start_url(d) for d in hosts]
         # OffsiteMiddleware matches hostnames only, so a port or scheme left
         # in allowed_domains would filter out every link.
         self.allowed_domains = list(dict.fromkeys(host for host, _ in starts))
