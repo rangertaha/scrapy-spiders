@@ -21,3 +21,8 @@ build/
 *.egg-info/
 docs/_build/
 coverage.xml
+
+# Plans
+plans/
+PLAN.md
+*.plan.md
