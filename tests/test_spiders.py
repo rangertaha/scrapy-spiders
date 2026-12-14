@@ -73,6 +73,35 @@ def test_domain_argument() -> None:
     assert spider.allowed_domains == ["example.com"]
 
 
+@pytest.mark.parametrize(
+    ("domain", "host", "url"),
+    [
+        ("example.com:8080", "example.com", "http://example.com:8080"),
+        ("https://Example.com/blog/", "example.com", "https://Example.com/blog/"),
+        ("http://example.com", "example.com", "http://example.com"),
+    ],
+)
+def test_domain_argument_with_port_or_url(domain: str, host: str, url: str) -> None:
+    spider = RssSpider(domain=domain)
+
+    assert spider.start_urls == [url]
+    assert spider.allowed_domains == [host]
+
+
+@pytest.mark.parametrize("domain", ["", "http://", "http:///feed.xml"])
+def test_domain_argument_rejects_garbage(domain: str) -> None:
+    with pytest.raises(ValueError, match="not a domain or URL"):
+        RssSpider(domain=domain)
+
+
+def test_start_url_that_is_a_feed() -> None:
+    response = XmlResponse(url=FEED_URL, body=RSS_BODY)
+
+    items = list(RssSpider(domain=FEED_URL).parse_start_url(response))
+
+    assert items == [FeedItem(url=FEED_URL)]
+
+
 def test_default_domains() -> None:
     spider = RssSpider()
 

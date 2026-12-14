@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from importlib.resources import files
 from typing import Any
+from urllib.parse import urlsplit
 
 import feedparser
 from scrapy.http import Response
@@ -16,6 +17,18 @@ def load_domains(name: str = "popular") -> list[str]:
     text = files("feedspiders").joinpath("domains", f"{name}.txt").read_text("utf-8")
     domains = (line.strip() for line in text.splitlines())
     return list(dict.fromkeys(d for d in domains if d))
+
+
+def start_url(domain: str) -> tuple[str, str]:
+    """Return the host and start URL for a ``-a domain=`` value.
+
+    Takes a bare host, ``host:port`` or a full URL.
+    """
+    url = domain if "://" in domain else f"http://{domain}"
+    host = urlsplit(url).hostname
+    if not host:
+        raise ValueError(f"not a domain or URL: {domain!r}")
+    return host, url
 
 
 class RssSpider(CrawlSpider):
@@ -40,8 +53,14 @@ class RssSpider(CrawlSpider):
     def __init__(self, domain: str | None = None, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
         domains = [domain] if domain is not None else load_domains()
-        self.allowed_domains = domains
-        self.start_urls = [f"http://{d}" for d in domains]
+        starts = [start_url(d) for d in domains]
+        # OffsiteMiddleware matches hostnames only, so a port or scheme left
+        # in allowed_domains would filter out every link.
+        self.allowed_domains = list(dict.fromkeys(host for host, _ in starts))
+        self.start_urls = [url for _, url in starts]
+
+    def parse_start_url(self, response: Response, **kwargs: Any) -> Iterator[FeedItem]:
+        return self.parse_item(response)
 
     def parse_item(self, response: Response) -> Iterator[FeedItem]:
         try:
