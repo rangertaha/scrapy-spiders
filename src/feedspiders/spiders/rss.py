@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 import feedparser
 from scrapy.http import Response
-from scrapy.linkextractors import LinkExtractor
+from scrapy.linkextractors import IGNORED_EXTENSIONS, LinkExtractor
 from scrapy.settings import BaseSettings
 from scrapy.spiders import CrawlSpider, Rule
 
@@ -36,7 +36,19 @@ class RssSpider(CrawlSpider):
 
     name = "rss"
 
-    rules = (Rule(LinkExtractor(allow=(".*",)), callback="parse_item"),)
+    # Scrapy ignores .rss links by default.
+    _extensions = sorted(set(IGNORED_EXTENSIONS) - {"rss"})
+    rules = (
+        Rule(LinkExtractor(deny_extensions=_extensions), callback="parse_item"),
+        Rule(
+            LinkExtractor(
+                restrict_xpaths='//link[@rel="alternate"]',
+                tags=("link",),
+                deny_extensions=_extensions,
+            ),
+            callback="parse_item",
+        ),
+    )
 
     @classmethod
     def update_settings(cls, settings: BaseSettings) -> None:
