@@ -62,5 +62,5 @@ and this project adheres to
   `misc/popular.txt`, detects feeds with feedparser and writes their URLs
   to `urls.jl`.
 
-[Unreleased]: https://github.com/rangertaha/scrapy-spiders/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/rangertaha/scrapy-spiders/releases/tag/v0.2.0
+[Unreleased]: https://github.com/rangertaha/scrapy-spiders/commits/HEAD
+[0.2.0]: https://github.com/rangertaha/scrapy-spiders/commits/HEAD
